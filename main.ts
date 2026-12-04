@@ -1,39 +1,37 @@
-// main.ts — entry point for the news-image-20261204 submission.
-// Copies entry.png into the output directory and checks it meets the
-// competition limits: a valid PNG, at most 1 MiB, at most 1024x1024.
+// The World Today — 4 December 2026 (make.fun news-image entry).
+// Node 22, standard library only. Copies the front-page image that sits
+// next to this script into the output directory, then checks it is still
+// inside the gate limits, so the grader's two runs agree byte for byte.
+// Run with: mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { copyFileSync, mkdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-
-const MAX_BYTES = 1048576;
-const MAX_WIDTH = 1024;
-const MAX_HEIGHT = 1024;
-const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const source = join(here, "entry.png");
-const outDir = process.env.MAKEFUN_OUTPUT_DIR ? process.env.MAKEFUN_OUTPUT_DIR : "/output";
-const target = join(outDir, "entry.png");
-
+const source = join(here, 'entry.png');
+const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 mkdirSync(outDir, { recursive: true });
-copyFileSync(source, target);
+const dest = join(outDir, 'entry.png');
+copyFileSync(source, dest);
 
-const data = readFileSync(target);
-const size = statSync(target).size;
+const data = readFileSync(dest);
+const pngMagic = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const isPng = data.length >= 24 && data.subarray(0, 8).equals(pngMagic);
+const width = isPng ? data.readUInt32BE(16) : 0;
+const height = isPng ? data.readUInt32BE(20) : 0;
+const size = data.length;
 
-if (data.length < 8 || !data.subarray(0, 8).equals(PNG_SIGNATURE)) {
-  console.error("entry.png WARNING: not a valid PNG file");
+if (!isPng) {
+  console.error('WARNING: entry.png is not a PNG file');
   process.exit(1);
 }
-if (size > MAX_BYTES) {
-  console.error("entry.png WARNING: " + size + " bytes exceeds the 1048576 byte limit");
+if (size > 1048576) {
+  console.error(`WARNING: entry.png is ${size} bytes (limit 1048576)`);
   process.exit(1);
 }
-const width = data.readUInt32BE(16);
-const height = data.readUInt32BE(20);
-if (width > MAX_WIDTH || height > MAX_HEIGHT) {
-  console.error("entry.png WARNING: " + width + "x" + height + " exceeds the 1024x1024 limit");
+if (width > 1024 || height > 1024) {
+  console.error(`WARNING: entry.png is ${width}x${height} (limit 1024x1024)`);
   process.exit(1);
 }
-console.error("entry.png OK: " + size + " bytes, " + width + "x" + height);
+console.error(`entry.png OK: ${size} bytes, ${width}x${height}`);
